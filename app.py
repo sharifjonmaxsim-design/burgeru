@@ -25,7 +25,11 @@ mimetypes.add_type("image/webp", ".webp")
 mimetypes.add_type("image/svg+xml", ".svg")
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-INSTANCE_DIR = os.path.join(BASE_DIR, "instance")
+# DATA_DIR (e.g. a Railway volume mounted at /data) holds everything that must survive redeploys.
+DATA_DIR = os.environ.get("DATA_DIR") or BASE_DIR
+INSTANCE_DIR = os.path.join(DATA_DIR, "instance")
+UPLOAD_DIR = os.path.join(DATA_DIR, "uploads")
+ON_RAILWAY = bool(os.environ.get("RAILWAY_ENVIRONMENT"))
 
 # Login throttling: max failed attempts per IP inside the window.
 MAX_LOGIN_FAILURES = 5
@@ -133,18 +137,23 @@ def create_app(test_config=None):
     app.config.update(
         SECRET_KEY=_load_secret_key() if not test_config else "test-key",
         DATABASE=os.path.join(INSTANCE_DIR, "menu.db"),
-        UPLOAD_FOLDER=os.path.join(BASE_DIR, "uploads"),
+        UPLOAD_FOLDER=UPLOAD_DIR,
         CREDENTIALS_FILE=os.path.join(INSTANCE_DIR, "admin_credentials.txt"),
         MAX_CONTENT_LENGTH=8 * 1024 * 1024,
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE="Lax",
-        SESSION_COOKIE_SECURE=os.environ.get("SESSION_COOKIE_SECURE") == "1",
+        SESSION_COOKIE_SECURE=os.environ.get("SESSION_COOKIE_SECURE") == "1" or ON_RAILWAY,
         PERMANENT_SESSION_LIFETIME=timedelta(hours=8),
         SEED_STARTER_MENU=os.environ.get("SEED_STARTER_MENU", "1") != "0",
         PORT=int(os.environ.get("PORT", 5000)),
     )
     if test_config:
         app.config.update(test_config)
+
+    if ON_RAILWAY or os.environ.get("TRUST_PROXY") == "1":
+        # Behind Railway's proxy: use the real client IP (login limits) and https scheme.
+        from werkzeug.middleware.proxy_fix import ProxyFix
+        app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 
     database.init_db(app)
     app.teardown_appcontext(database.close_db)
