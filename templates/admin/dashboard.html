@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>Admin · {{ settings.restaurant_name }}</title>
+  <link rel="icon" href="{{ url_for('static', filename='img/logo.svg') }}" type="image/svg+xml">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/admin.css') }}">
+  <script src="{{ url_for('static', filename='js/admin.js') }}" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="{{ url_for('admin_dashboard') }}">
+        <img src="{{ url_for('static', filename='img/logo.svg') }}" alt="" width="36" height="36">
+        <span><strong id="brand-name">{{ settings.restaurant_name }}</strong><small>Admin Panel</small></span>
+      </a>
+      <div class="topbar-actions">
+        <a class="btn btn-ghost btn-sm" href="{{ url_for('menu') }}" target="_blank" rel="noopener">View menu ↗</a>
+        <form method="post" action="{{ url_for('admin_logout') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="btn btn-ghost btn-sm">Log out</button>
+        </form>
+      </div>
+    </div>
+    <nav class="tabs" role="tablist" aria-label="Admin sections">
+      <button type="button" class="tab is-active" role="tab" data-view="products" aria-selected="true">🍔 Products</button>
+      <button type="button" class="tab" role="tab" data-view="categories" aria-selected="false">🗂️ Categories</button>
+      <button type="button" class="tab" role="tab" data-view="settings" aria-selected="false">⚙️ Settings</button>
+    </nav>
+  </header>
+
+  <main class="container">
+    <!-- ======================= PRODUCTS ======================= -->
+    <section class="view" id="view-products" aria-label="Products">
+      <div class="stats" id="stats"></div>
+
+      <div class="view-head">
+        <div>
+          <h1>Products</h1>
+          <p class="muted">Everything on your menu. Hidden products are not shown to customers.</p>
+        </div>
+        <button type="button" class="btn btn-primary" id="btn-add-product">＋ Add product</button>
+      </div>
+
+      <div class="filters">
+        <input type="search" id="product-search" placeholder="Search products…" aria-label="Search products">
+        <select id="product-filter-category" aria-label="Filter by category">
+          <option value="">All categories</option>
+        </select>
+        <select id="product-filter-status" aria-label="Filter by status">
+          <option value="">Visible &amp; hidden</option>
+          <option value="active">Visible only</option>
+          <option value="hidden">Hidden only</option>
+        </select>
+      </div>
+
+      <div class="product-list" id="product-list" aria-live="polite"></div>
+    </section>
+
+    <!-- ======================= CATEGORIES ======================= -->
+    <section class="view" id="view-categories" aria-label="Categories" hidden>
+      <div class="view-head">
+        <div>
+          <h1>Categories</h1>
+          <p class="muted">Use the arrows to change the order customers see them in.</p>
+        </div>
+      </div>
+
+      <form class="add-category panel" id="form-add-category">
+        <label class="field grow">
+          <span>New category name</span>
+          <input type="text" name="name" maxlength="50" placeholder="e.g. Desserts" required>
+        </label>
+        <button type="submit" class="btn btn-primary">＋ Add category</button>
+      </form>
+
+      <ul class="category-list" id="category-list" aria-live="polite"></ul>
+    </section>
+
+    <!-- ======================= SETTINGS ======================= -->
+    <section class="view" id="view-settings" aria-label="Settings" hidden>
+      <div class="view-head">
+        <div>
+          <h1>Settings</h1>
+          <p class="muted">Restaurant details shown on the menu, and your login.</p>
+        </div>
+      </div>
+
+      <div class="settings-grid">
+        <form class="panel form" id="form-settings">
+          <h2>Restaurant details</h2>
+          <label class="field"><span>Restaurant name</span><input type="text" name="restaurant_name" maxlength="60" required></label>
+          <label class="field"><span>Tagline (short sentence under the title)</span><textarea name="tagline" maxlength="200" rows="2"></textarea></label>
+          <label class="field"><span>Address</span><input type="text" name="address" maxlength="120"></label>
+          <label class="field"><span>Phone</span><input type="text" name="phone" maxlength="40"></label>
+          <label class="field"><span>Opening hours</span><input type="text" name="hours" maxlength="80"></label>
+          <div class="field-row">
+            <label class="field"><span>Currency symbol</span><input type="text" name="currency_symbol" maxlength="8"></label>
+            <label class="field"><span>Symbol position</span>
+              <select name="currency_position">
+                <option value="before">Before price ($9.90)</option>
+                <option value="after">After price (9.90 €)</option>
+              </select>
+            </label>
+          </div>
+          <button type="submit" class="btn btn-primary">Save details</button>
+        </form>
+
+        <form class="panel form" id="form-account" autocomplete="off">
+          <h2>Admin login</h2>
+          <label class="field"><span>Username</span><input type="text" name="username" maxlength="40" required autocomplete="username"></label>
+          <label class="field"><span>New password <em class="muted">(leave empty to keep the current one)</em></span><input type="password" name="new_password" minlength="8" autocomplete="new-password"></label>
+          <label class="field"><span>Repeat new password</span><input type="password" name="confirm_password" autocomplete="new-password"></label>
+          <label class="field"><span>Current password <em class="muted">(required to save)</em></span><input type="password" name="current_password" required autocomplete="current-password"></label>
+          <button type="submit" class="btn btn-primary">Update login</button>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <!-- ======================= PRODUCT MODAL ======================= -->
+  <div class="modal" id="product-modal" hidden>
+    <div class="modal-backdrop" data-close></div>
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="product-modal-title">
+      <form id="form-product" class="form" novalidate>
+        <div class="modal-head">
+          <h2 id="product-modal-title">Add product</h2>
+          <button type="button" class="icon-btn" data-close aria-label="Close">✕</button>
+        </div>
+        <div class="modal-body">
+          <div class="image-field">
+            <div class="image-preview" id="image-preview">
+              <img id="image-preview-img" alt="Product photo preview" hidden>
+              <div class="image-empty" id="image-empty">
+                <span class="image-empty-icon">📷</span>
+                <span>No photo yet</span>
+              </div>
+            </div>
+            <div class="image-actions">
+              <label class="btn btn-ghost btn-sm file-btn">
+                <input type="file" id="image-input" accept="image/jpeg,image/png,image/webp,image/gif">
+                <span id="image-btn-label">Upload photo</span>
+              </label>
+              <button type="button" class="btn btn-ghost btn-sm btn-danger-text" id="btn-remove-image" hidden>Remove photo</button>
+              <p class="hint">JPG, PNG, WEBP or GIF. Large photos are resized automatically.</p>
+            </div>
+          </div>
+
+          <label class="field"><span>Product name *</span><input type="text" name="name" maxlength="80" required></label>
+          <label class="field"><span>Description</span><textarea name="description" rows="3" maxlength="400"></textarea><small class="counter" id="desc-counter">0 / 400</small></label>
+          <div class="field-row">
+            <label class="field"><span>Price *</span><input type="text" name="price" inputmode="decimal" placeholder="9.90" required></label>
+            <label class="field"><span>Category *</span><select name="category_id" required></select></label>
+          </div>
+          <label class="switch-field">
+            <input type="checkbox" name="is_active" checked>
+            <span class="switch" aria-hidden="true"></span>
+            <span><strong>Visible on the menu</strong><br><small class="muted">Turn off to hide it without deleting it (e.g. sold out).</small></span>
+          </label>
+          <div class="alert alert-error" id="product-form-error" role="alert" hidden></div>
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-ghost" data-close>Cancel</button>
+          <button type="submit" class="btn btn-primary" id="btn-save-product">Save product</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ======================= CONFIRM DIALOG ======================= -->
+  <div class="modal" id="confirm-modal" hidden>
+    <div class="modal-backdrop" data-cancel></div>
+    <div class="modal-dialog modal-sm" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-text">
+      <div class="modal-head"><h2 id="confirm-title">Are you sure?</h2></div>
+      <div class="modal-body"><p id="confirm-text"></p></div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-ghost" data-cancel>Cancel</button>
+        <button type="button" class="btn btn-danger" id="confirm-ok">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+</body>
+</html>

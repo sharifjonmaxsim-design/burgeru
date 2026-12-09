@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ settings.restaurant_name }} · Menu</title>
+  <meta name="description" content="{{ settings.tagline }}">
+  <meta name="theme-color" content="#120e0b">
+  <link rel="icon" href="{{ url_for('static', filename='img/logo.svg') }}" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://images.unsplash.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&display=swap">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/menu.css') }}">
+  <script src="{{ url_for('static', filename='js/menu.js') }}" defer></script>
+</head>
+<body>
+  <header class="site-header" id="top">
+    <div class="wrap header-inner">
+      <a class="brand" href="#top" aria-label="{{ settings.restaurant_name }} home">
+        <img src="{{ url_for('static', filename='img/logo.svg') }}" alt="" width="40" height="40">
+        <span>{{ settings.restaurant_name }}</span>
+      </a>
+      <nav class="header-nav" aria-label="Main">
+        <a href="#menu">Menu</a>
+        <a href="#visit">Visit us</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="wrap hero-inner">
+        <div class="hero-copy">
+          <p class="eyebrow">Flame-grilled · Made fresh daily</p>
+          <h1>Burgers worth<br><span class="accent">the fire.</span></h1>
+          <p class="hero-tagline">{{ settings.tagline }}</p>
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="#menu">Explore the menu</a>
+            <a class="btn btn-ghost" href="#visit">Find us</a>
+          </div>
+          <ul class="hero-facts">
+            {% if settings.hours %}<li><span class="fact-label">Open</span>{{ settings.hours }}</li>{% endif %}
+            {% if settings.address %}<li><span class="fact-label">Where</span>{{ settings.address }}</li>{% endif %}
+          </ul>
+        </div>
+        <div class="hero-visual" aria-hidden="true">
+          <div class="hero-glow"></div>
+          <img class="hero-img"
+               src="https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=900&h=900&q=75"
+               alt="" width="560" height="560" fetchpriority="high">
+          <div class="hero-badge"><strong>100%</strong><span>fresh beef</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="menu" id="menu" aria-labelledby="menu-title">
+      <div class="wrap">
+        <div class="menu-head">
+          <h2 id="menu-title">Our Menu</h2>
+          <p>Browse everything we cook. Ask our team at the counter to order.</p>
+        </div>
+      </div>
+
+      <div class="menu-toolbar" id="menu-toolbar">
+        <div class="wrap toolbar-inner">
+          <label class="search">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 3a7.5 7.5 0 0 1 5.96 12.06l4.24 4.24-1.4 1.4-4.24-4.24A7.5 7.5 0 1 1 10.5 3Zm0 2a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11Z"/></svg>
+            <input type="search" id="search" placeholder="Search burgers, fries, drinks…" autocomplete="off" aria-label="Search the menu">
+            <button type="button" class="search-clear" id="search-clear" aria-label="Clear search" hidden>×</button>
+          </label>
+          <div class="chips" role="tablist" aria-label="Categories" id="chips">
+            <button type="button" class="chip is-active" data-filter="all" role="tab" aria-selected="true">All</button>
+            {% for s in sections %}
+            <button type="button" class="chip" data-filter="{{ s.slug }}" role="tab" aria-selected="false">{{ s.name }}</button>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+
+      <div class="wrap menu-body">
+        {% for s in sections %}
+        <section class="cat-section" id="cat-{{ s.slug }}" data-slug="{{ s.slug }}" aria-labelledby="h-{{ s.slug }}">
+          <div class="cat-head">
+            <h3 id="h-{{ s.slug }}">{{ s.name }}</h3>
+            <span class="cat-count">{{ s.products|length }} item{{ '' if s.products|length == 1 else 's' }}</span>
+          </div>
+          <div class="grid">
+            {% for p in s.products %}
+            <article class="card" data-search="{{ (p.name ~ ' ' ~ p.description ~ ' ' ~ s.name)|lower }}">
+              <div class="card-media">
+                <img src="{{ p.image_url }}" alt="{{ p.name }}" loading="lazy" decoding="async" width="400" height="300">
+              </div>
+              <div class="card-body">
+                <div class="card-top">
+                  <h4>{{ p.name }}</h4>
+                  <span class="price">{{ p.price }}</span>
+                </div>
+                {% if p.description %}<p>{{ p.description }}</p>{% endif %}
+              </div>
+            </article>
+            {% endfor %}
+          </div>
+        </section>
+        {% else %}
+        <p class="empty-state">Our menu is being updated. Please check back soon!</p>
+        {% endfor %}
+
+        <div class="no-results" id="no-results" hidden>
+          <p class="no-results-title">No dishes match “<span id="no-results-term"></span>”.</p>
+          <button type="button" class="btn btn-ghost" id="no-results-reset">Show the full menu</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="visit" id="visit" aria-labelledby="visit-title">
+      <div class="wrap visit-inner">
+        <div>
+          <p class="eyebrow">Come hungry</p>
+          <h2 id="visit-title">Visit {{ settings.restaurant_name }}</h2>
+          <p class="visit-note">Orders are taken in the restaurant. This page is our menu only.</p>
+        </div>
+        <dl class="visit-list">
+          {% if settings.address %}<div><dt>Address</dt><dd>{{ settings.address }}</dd></div>{% endif %}
+          {% if settings.hours %}<div><dt>Opening hours</dt><dd>{{ settings.hours }}</dd></div>{% endif %}
+          {% if settings.phone %}<div><dt>Phone</dt><dd><a href="tel:{{ settings.phone|replace(' ', '') }}">{{ settings.phone }}</a></dd></div>{% endif %}
+        </dl>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <span class="brand brand-sm">
+        <img src="{{ url_for('static', filename='img/logo.svg') }}" alt="" width="28" height="28">
+        <span>{{ settings.restaurant_name }}</span>
+      </span>
+      <span>© {{ year }} {{ settings.restaurant_name }}. All rights reserved.</span>
+    </div>
+  </footer>
+</body>
+</html>
