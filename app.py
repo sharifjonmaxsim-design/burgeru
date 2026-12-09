@@ -87,7 +87,7 @@ def as_bool(raw):
 def get_settings():
     rows = get_db().execute("SELECT key, value FROM settings").fetchall()
     data = dict(DEFAULT_SETTINGS)
-    data.update({r["key"]: r["value"] for r in rows})
+    data.update({r["key"]: r["value"] for r in rows if r["key"] in DEFAULT_SETTINGS})
     return data
 
 

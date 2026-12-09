@@ -121,6 +121,7 @@ def init_db(app):
                     (cur.lastrowid, name, desc, round(price * 100), image, p_order),
                 )
     _translate_legacy_english(conn)
+    _apply_admin_password_env(conn)
     conn.commit()
     conn.close()
 
@@ -145,6 +146,30 @@ def _translate_legacy_english(conn):
         conn.execute("UPDATE settings SET value = ? WHERE key = ? AND value = ?", (new, key, old))
     conn.execute("UPDATE settings SET value = ? WHERE key = 'phone' AND value = ?",
                  ("+998 90 123 45 67", "+1 (555) 014-2290"))
+
+
+def _apply_admin_password_env(conn):
+    """ADMIN_PASSWORD oʻzgartirilgan boʻlsa, birinchi admin parolini shu qiymatga almashtiradi.
+
+    Qoʻllangan qiymatning xeshi saqlanadi: oʻzgaruvchi oʻzgarmaguncha admin
+    panelda qoʻyilgan parol saqlanib qoladi.
+    """
+    from werkzeug.security import check_password_hash
+
+    password = os.environ.get("ADMIN_PASSWORD")
+    if not password:
+        return
+    row = conn.execute("SELECT value FROM settings WHERE key = 'admin_password_env'").fetchone()
+    if row and check_password_hash(row["value"], password):
+        return  # bu qiymat allaqachon qoʻllangan
+    admin = conn.execute("SELECT id FROM admins ORDER BY id LIMIT 1").fetchone()
+    if admin is None:
+        return
+    conn.execute("UPDATE admins SET password_hash = ? WHERE id = ?",
+                 (generate_password_hash(password), admin["id"]))
+    conn.execute("INSERT INTO settings (key, value) VALUES ('admin_password_env', ?) "
+                 "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                 (generate_password_hash(password),))
 
 
 def _create_first_admin(app, conn):

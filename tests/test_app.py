@@ -109,6 +109,28 @@ class LegacyEnglishMigrationTests(BaseCase):
         self.assertIn("My own text", html)
 
 
+class AdminPasswordEnvTests(BaseCase):
+
+    def test_changed_env_password_is_applied_once(self):
+        from database import init_db
+        t = self.admin_token()
+        # Admin changes password in the panel; restart with same env keeps it.
+        self.api("PUT", "/api/admin/account", t, json={"current_password": "correct-horse-1", "new_password": "panelpass1"})
+        init_db(self.app)
+        self.client.post("/admin/logout", data={"csrf_token": t})
+        self.assertEqual(self.login("admin", "panelpass1").status_code, 302)
+        self.client.get("/")
+        # New env value -> applied on next start.
+        os.environ["ADMIN_PASSWORD"] = "brand-new-pass-9"
+        init_db(self.app)
+        self.client.get("/")
+        self.client.post("/admin/logout", data={"csrf_token": self.csrf_from(self.client.get("/admin").get_data(as_text=True))})
+        self.assertEqual(self.login("admin", "panelpass1").status_code, 401)
+        self.assertEqual(self.login("admin", "brand-new-pass-9").status_code, 302)
+        settings = self.api("GET", "/api/admin/settings", "x").get_json()["settings"]
+        self.assertNotIn("admin_password_env", settings)
+
+
 class AuthTests(BaseCase):
 
     def test_admin_requires_login(self):
