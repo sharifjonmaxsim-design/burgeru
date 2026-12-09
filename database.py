@@ -46,10 +46,10 @@ CREATE TABLE IF NOT EXISTS settings (
 
 DEFAULT_SETTINGS = {
     "restaurant_name": "Ember Burger House",
-    "tagline": "Flame-grilled burgers, hand-cut fries and house-made sauces since 2014.",
-    "address": "24 Grill Street, Downtown",
-    "phone": "+1 (555) 014-2290",
-    "hours": "Mon–Sun · 11:00 – 23:00",
+    "tagline": "2014-yildan beri olovda pishirilgan burgerlar, qoʻlda toʻgʻralgan fri va uy souslari.",
+    "address": "Grill koʻchasi 24, shahar markazi",
+    "phone": "+998 90 123 45 67",
+    "hours": "Du–Ya · 11:00 – 23:00",
     "currency_symbol": "$",
     "currency_position": "before",
 }
@@ -120,8 +120,31 @@ def init_db(app):
                     " VALUES (?, ?, ?, ?, ?, ?)",
                     (cur.lastrowid, name, desc, round(price * 100), image, p_order),
                 )
+    _translate_legacy_english(conn)
     conn.commit()
     conn.close()
+
+
+def _translate_legacy_english(conn):
+    """Oldingi inglizcha boshlangʻich menyuni oʻzbekchaga oʻtkazadi.
+
+    Faqat admin hali oʻzgartirmagan (matni aynan eski inglizcha) yozuvlar almashtiriladi.
+    """
+    from seed_data import LEGACY_SETTINGS, MENU
+
+    for cat_uz, cat_en, items in MENU:
+        row = conn.execute("SELECT id FROM categories WHERE name = ? COLLATE BINARY", (cat_en,)).fetchone()
+        clash = conn.execute("SELECT 1 FROM categories WHERE name = ?", (cat_uz,)).fetchone()
+        if row and not clash:
+            conn.execute("UPDATE categories SET name = ?, slug = ? WHERE id = ?",
+                         (cat_uz, unique_slug(conn, cat_uz, exclude_id=row["id"]), row["id"]))
+        for n_uz, d_uz, n_en, d_en, _price, _img in items:
+            conn.execute("UPDATE products SET name = ?, description = ? WHERE name = ? AND description = ?",
+                         (n_uz, d_uz, n_en, d_en))
+    for key, (old, new) in LEGACY_SETTINGS.items():
+        conn.execute("UPDATE settings SET value = ? WHERE key = ? AND value = ?", (new, key, old))
+    conn.execute("UPDATE settings SET value = ? WHERE key = 'phone' AND value = ?",
+                 ("+998 90 123 45 67", "+1 (555) 014-2290"))
 
 
 def _create_first_admin(app, conn):
@@ -136,12 +159,12 @@ def _create_first_admin(app, conn):
     path = app.config["CREDENTIALS_FILE"]
     with open(path, "w", encoding="utf-8") as fh:
         fh.write(
-            "Ember Burger House - first admin login\n"
-            "======================================\n"
-            f"Admin page : http://127.0.0.1:{app.config.get('PORT', 5000)}/admin\n"
-            f"Username   : {username}\n"
-            f"Password   : {password}\n\n"
-            "Change this password in Admin > Settings. This file is deleted\n"
-            "automatically as soon as you change it.\n"
+            "Ember Burger House - birinchi admin kirish maʼlumotlari\n"
+            "======================================================\n"
+            f"Admin sahifa : http://127.0.0.1:{app.config.get('PORT', 5000)}/admin\n"
+            f"Login        : {username}\n"
+            f"Parol        : {password}\n\n"
+            "Parolni Admin > Sozlamalar boʻlimida oʻzgartiring. Parol\n"
+            "oʻzgartirilishi bilan bu fayl avtomatik oʻchiriladi.\n"
         )
-    print(f"\n  First admin created. Login details saved to: {path}\n")
+    print(f"\n  Birinchi admin yaratildi. Kirish maʼlumotlari: {path}\n")

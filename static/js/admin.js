@@ -39,20 +39,20 @@
     else if (body !== undefined) { opts.body = JSON.stringify(body); opts.headers["Content-Type"] = "application/json"; }
     return fetch(url, opts).then(function (res) {
       if (res.status === 401) {
-        toast("Your session expired. Please log in again.", "error");
+        toast("Sessiya muddati tugadi. Iltimos, qayta kiring.", "error");
         setTimeout(function () { window.location.href = "/admin/login"; }, 1200);
         throw new Error("Session expired");
       }
-      return res.json().catch(function () { return { ok: false, error: "Unexpected server response (" + res.status + ")." }; })
+      return res.json().catch(function () { return { ok: false, error: "Serverdan kutilmagan javob (" + res.status + ")." }; })
         .then(function (data) {
           if (!res.ok || data.ok === false) {
-            var err = new Error(data.error || "Something went wrong. Please try again.");
+            var err = new Error(data.error || "Xatolik yuz berdi. Qayta urinib koʻring.");
             err.status = res.status; err.data = data;
             throw err;
           }
           return data;
         });
-    }, function () { throw new Error("Can't reach the server. Check your connection and try again."); });
+    }, function () { throw new Error("Serverga ulanib boʻlmadi. Internetni tekshirib, qayta urinib koʻring."); });
   }
 
   function toast(message, type) {
@@ -71,13 +71,14 @@
     var num = cents % 100 === 0
       ? value.toLocaleString("en-US", { maximumFractionDigits: 0 })
       : value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    num = num.replace(/,/g, " ");
     var sym = s.currency_symbol || "";
     return s.currency_position === "after" ? (num + " " + sym).trim() : sym + num;
   }
 
   function busy(button, on, label) {
     if (!button) return;
-    if (on) { button.dataset.label = button.textContent; button.textContent = label || "Saving…"; button.disabled = true; }
+    if (on) { button.dataset.label = button.textContent; button.textContent = label || "Saqlanmoqda…"; button.disabled = true; }
     else { button.textContent = button.dataset.label || button.textContent; button.disabled = false; }
   }
 
@@ -110,7 +111,7 @@
     $("#confirm-title").textContent = title;
     $("#confirm-text").textContent = text;
     var ok = $("#confirm-ok");
-    ok.textContent = okLabel || "Delete";
+    ok.textContent = okLabel || "Oʻchirish";
     openModal(modal);
     return new Promise(function (resolve) {
       function finish(result) {
@@ -159,8 +160,8 @@
       renderAll();
       fillSettingsForms();
     }).catch(function (err) {
-      $("#product-list").replaceChildren(el("div", { class: "empty" }, el("strong", { text: "Couldn't load your menu." }), err.message,
-        el("br"), el("button", { type: "button", class: "btn btn-ghost", text: "Try again", onclick: loadAll })));
+      $("#product-list").replaceChildren(el("div", { class: "empty" }, el("strong", { text: "Menyuni yuklab boʻlmadi." }), err.message,
+        el("br"), el("button", { type: "button", class: "btn btn-ghost", text: "Qayta urinish", onclick: loadAll })));
     });
   }
 
@@ -182,8 +183,8 @@
     var total = state.products.length;
     var active = state.products.filter(function (p) { return p.is_active; }).length;
     var items = [
-      [total, "Products", false], [active, "Visible on menu", true],
-      [total - active, "Hidden", false], [state.categories.length, "Categories", false],
+      [total, "Mahsulotlar", false], [active, "Menyuda koʻrinadi", true],
+      [total - active, "Yashirin", false], [state.categories.length, "Kategoriyalar", false],
     ];
     $("#stats").replaceChildren.apply($("#stats"), items.map(function (it) {
       return el("div", { class: "stat" + (it[2] ? " is-accent" : "") }, el("b", { text: String(it[0]) }), el("span", { text: it[1] }));
@@ -193,7 +194,7 @@
   function renderCategoryOptions() {
     var filter = $("#product-filter-category");
     var current = filter.value;
-    filter.replaceChildren(el("option", { value: "", text: "All categories" }));
+    filter.replaceChildren(el("option", { value: "", text: "Barcha kategoriyalar" }));
     state.categories.forEach(function (c) {
       filter.appendChild(el("option", { value: String(c.id), text: c.name + " (" + c.product_count + ")" }));
     });
@@ -201,7 +202,7 @@
 
     var select = $('#form-product select[name="category_id"]');
     var chosen = select.value;
-    select.replaceChildren(el("option", { value: "", text: "Choose a category…", disabled: true }));
+    select.replaceChildren(el("option", { value: "", text: "Kategoriyani tanlang…", disabled: true }));
     state.categories.forEach(function (c) { select.appendChild(el("option", { value: String(c.id), text: c.name })); });
     select.value = chosen;
   }
@@ -222,21 +223,21 @@
 
     if (!state.categories.length) {
       list.replaceChildren(el("div", { class: "empty" },
-        el("strong", { text: "Start by creating a category" }),
-        "Products belong to categories like “Burgers” or “Drinks”.",
+        el("strong", { text: "Avval kategoriya yarating" }),
+        "Mahsulotlar “Burgerlar” yoki “Ichimliklar” kabi kategoriyalarga tegishli boʻladi.",
         el("br"),
-        el("button", { type: "button", class: "btn btn-primary", text: "Go to Categories", onclick: function () { showView("categories"); } })));
+        el("button", { type: "button", class: "btn btn-primary", text: "Kategoriyalarga oʻtish", onclick: function () { showView("categories"); } })));
       return;
     }
     if (!state.products.length) {
       list.replaceChildren(el("div", { class: "empty" },
-        el("strong", { text: "No products yet" }), "Add your first product to the menu.", el("br"),
-        el("button", { type: "button", class: "btn btn-primary", text: "＋ Add product", onclick: function () { openProductModal(null); } })));
+        el("strong", { text: "Hali mahsulot yoʻq" }), "Menyuga birinchi mahsulotni qoʻshing.", el("br"),
+        el("button", { type: "button", class: "btn btn-primary", text: "＋ Mahsulot qoʻshish", onclick: function () { openProductModal(null); } })));
       return;
     }
     if (!items.length) {
-      list.replaceChildren(el("div", { class: "empty" }, el("strong", { text: "No products match your filters" }),
-        el("button", { type: "button", class: "btn btn-ghost", text: "Clear filters", onclick: function () {
+      list.replaceChildren(el("div", { class: "empty" }, el("strong", { text: "Filtrga mos mahsulot topilmadi" }),
+        el("button", { type: "button", class: "btn btn-ghost", text: "Filtrlarni tozalash", onclick: function () {
           $("#product-search").value = ""; $("#product-filter-category").value = ""; $("#product-filter-status").value = ""; renderProducts();
         } })));
       return;
@@ -248,7 +249,7 @@
     var thumb = el("img", { class: "p-thumb", src: p.image_url, alt: "", loading: "lazy", width: "96", height: "96" });
     thumb.addEventListener("error", function () { if (thumb.src.indexOf(PLACEHOLDER) === -1) thumb.src = PLACEHOLDER; });
 
-    var toggle = el("input", { type: "checkbox", "aria-label": "Visible on menu: " + p.name });
+    var toggle = el("input", { type: "checkbox", "aria-label": "Menyuda koʻrinsin: " + p.name });
     toggle.checked = p.is_active;
     toggle.addEventListener("change", function () { toggleActive(p, toggle); });
 
@@ -259,13 +260,13 @@
         el("div", { class: "p-meta" },
           el("span", { class: "p-price", text: formatPrice(p.price_cents) }),
           el("span", { class: "badge", text: p.category_name }),
-          el("span", { class: "badge " + (p.is_active ? "badge-live" : "badge-hidden"), text: p.is_active ? "Visible" : "Hidden" })),
+          el("span", { class: "badge " + (p.is_active ? "badge-live" : "badge-hidden"), text: p.is_active ? "Koʻrinadi" : "Yashirin" })),
         p.description ? el("p", { class: "p-desc", text: p.description }) : null),
       el("div", { class: "p-actions" },
-        el("label", { class: "mini-switch" }, toggle, el("span", { class: "switch", "aria-hidden": "true" }), el("span", { text: "On menu" })),
+        el("label", { class: "mini-switch" }, toggle, el("span", { class: "switch", "aria-hidden": "true" }), el("span", { text: "Menyuda" })),
         el("span", { class: "spacer" }),
-        el("button", { type: "button", class: "btn btn-ghost btn-sm", text: "✏️ Edit", onclick: function () { openProductModal(p); } }),
-        el("button", { type: "button", class: "btn btn-ghost btn-sm btn-danger-text", text: "🗑 Delete", onclick: function () { deleteProduct(p); } })));
+        el("button", { type: "button", class: "btn btn-ghost btn-sm", text: "✏️ Tahrirlash", onclick: function () { openProductModal(p); } }),
+        el("button", { type: "button", class: "btn btn-ghost btn-sm btn-danger-text", text: "🗑 Oʻchirish", onclick: function () { deleteProduct(p); } })));
   }
 
   function replaceProduct(updated) {
@@ -282,19 +283,19 @@
     api("PATCH", "/api/admin/products/" + p.id + "/active", { is_active: input.checked })
       .then(function (d) {
         replaceProduct(d.product);
-        toast(d.product.is_active ? "“" + d.product.name + "” is now visible on the menu." : "“" + d.product.name + "” is now hidden from the menu.");
+        toast(d.product.is_active ? "“" + d.product.name + "” endi menyuda koʻrinadi." : "“" + d.product.name + "” menyudan yashirildi.");
         renderStats(); renderProducts();
       })
       .catch(function (err) { input.checked = !input.checked; input.disabled = false; toast(err.message, "error"); });
   }
 
   function deleteProduct(p) {
-    confirmDialog("Delete “" + p.name + "”?", "This product and its photo will be removed permanently. If you only want to hide it for a while, use the “On menu” switch instead.", "Delete product")
+    confirmDialog("“" + p.name + "” oʻchirilsinmi?", "Bu mahsulot va uning rasmi butunlay oʻchiriladi. Vaqtincha yashirish uchun “Menyuda” tugmasidan foydalaning.", "Mahsulotni oʻchirish")
       .then(function (yes) {
         if (!yes) return;
         return api("DELETE", "/api/admin/products/" + p.id).then(function () {
           state.products = state.products.filter(function (x) { return x.id !== p.id; });
-          toast("“" + p.name + "” was deleted.");
+          toast("“" + p.name + "” oʻchirildi.");
           return reloadCategoryCounts();
         });
       })
@@ -323,10 +324,10 @@
     if (previewUrl) { URL.revokeObjectURL(previewUrl); previewUrl = null; }
     if (src) {
       previewImg.src = src; previewImg.hidden = false; imageEmpty.hidden = true;
-      removeImageBtn.hidden = false; $("#image-btn-label").textContent = "Change photo";
+      removeImageBtn.hidden = false; $("#image-btn-label").textContent = "Rasmni almashtirish";
     } else {
       previewImg.removeAttribute("src"); previewImg.hidden = true; imageEmpty.hidden = false;
-      removeImageBtn.hidden = true; $("#image-btn-label").textContent = "Upload photo";
+      removeImageBtn.hidden = true; $("#image-btn-label").textContent = "Rasm yuklash";
     }
   }
   previewImg.addEventListener("error", function () { if (previewImg.src && previewImg.src.indexOf(PLACEHOLDER) === -1) previewImg.src = PLACEHOLDER; });
@@ -338,15 +339,15 @@
 
   function openProductModal(p) {
     if (!state.categories.length) {
-      toast("Please create a category first.", "error");
+      toast("Avval kategoriya yarating.", "error");
       showView("categories");
       return;
     }
     editing = p; pendingImage = null; removeImage = false;
     form.reset(); imageInput.value = ""; showFormError("");
     $all(".is-invalid", form).forEach(function (x) { x.classList.remove("is-invalid"); });
-    $("#product-modal-title").textContent = p ? "Edit product" : "Add product";
-    $("#btn-save-product").textContent = p ? "Save changes" : "Add product";
+    $("#product-modal-title").textContent = p ? "Mahsulotni tahrirlash" : "Mahsulot qoʻshish";
+    $("#btn-save-product").textContent = p ? "Saqlash" : "Qoʻshish";
 
     if (p) {
       form.elements["name"].value = p.name;
@@ -397,13 +398,13 @@
     var file = imageInput.files && imageInput.files[0];
     if (!file) return;
     if (!/^image\/(jpeg|png|webp|gif)$/.test(file.type)) {
-      toast("Please choose a JPG, PNG, WEBP or GIF image.", "error");
+      toast("Iltimos, JPG, PNG, WEBP yoki GIF rasm tanlang.", "error");
       imageInput.value = "";
       return;
     }
     prepareImage(file).then(function (ready) {
       if (ready.size > MAX_UPLOAD) {
-        toast("That image is too large (max 8 MB). Please choose a smaller photo.", "error");
+        toast("Rasm juda katta (maks. 8 MB). Kichikroq rasm tanlang.", "error");
         imageInput.value = "";
         return;
       }
@@ -423,10 +424,10 @@
   function validateProductForm() {
     var problems = [];
     $all(".is-invalid", form).forEach(function (x) { x.classList.remove("is-invalid"); });
-    if (!form.elements["name"].value.trim()) { problems.push("Please enter a product name."); form.elements["name"].classList.add("is-invalid"); }
+    if (!form.elements["name"].value.trim()) { problems.push("Mahsulot nomini kiriting."); form.elements["name"].classList.add("is-invalid"); }
     var price = form.price.value.trim().replace(",", ".");
-    if (!price || isNaN(Number(price)) || Number(price) < 0) { problems.push("Please enter a valid price, e.g. 9.90"); form.price.classList.add("is-invalid"); }
-    if (!form.category_id.value) { problems.push("Please choose a category."); form.category_id.classList.add("is-invalid"); }
+    if (!price || isNaN(Number(price)) || Number(price) < 0) { problems.push("Toʻgʻri narx kiriting, masalan 9.90"); form.price.classList.add("is-invalid"); }
+    if (!form.category_id.value) { problems.push("Kategoriyani tanlang."); form.category_id.classList.add("is-invalid"); }
     return problems;
   }
 
@@ -452,7 +453,7 @@
       var wasEditing = !!editing;
       replaceProduct(d.product);
       closeModal(modal);
-      toast(wasEditing ? "Changes to “" + d.product.name + "” saved." : "“" + d.product.name + "” added to the menu.");
+      toast(wasEditing ? "“" + d.product.name + "” saqlandi." : "“" + d.product.name + "” menyuga qoʻshildi.");
       return reloadCategoryCounts().then(function () {
         if (!wasEditing) return api("GET", "/api/admin/products").then(function (r) { state.products = r.products; renderProducts(); });
       });
@@ -466,7 +467,7 @@
   function renderCategories() {
     var list = $("#category-list");
     if (!state.categories.length) {
-      list.replaceChildren(el("li", { class: "empty" }, el("strong", { text: "No categories yet" }), "Add your first category above, e.g. “Burgers”."));
+      list.replaceChildren(el("li", { class: "empty" }, el("strong", { text: "Hali kategoriya yoʻq" }), "Yuqorida birinchi kategoriyani qoʻshing, masalan “Burgerlar”."));
       return;
     }
     list.replaceChildren.apply(list, state.categories.map(function (c, i) {
@@ -477,27 +478,27 @@
   function categoryRow(c, index) {
     var last = state.categories.length - 1;
     var hiddenCount = c.product_count - c.active_count;
-    var sub = c.product_count === 0 ? "No products" :
-      c.product_count + " product" + (c.product_count === 1 ? "" : "s") + (hiddenCount ? " · " + hiddenCount + " hidden" : "");
+    var sub = c.product_count === 0 ? "Mahsulot yoʻq" :
+      c.product_count + " ta mahsulot" + (hiddenCount ? " · " + hiddenCount + " ta yashirin" : "");
 
     var row = el("li", { class: "c-row", "data-id": String(c.id) });
     var main = el("div", { class: "c-main" }, el("div", { class: "c-name", text: c.name }), el("div", { class: "c-sub", text: sub }));
     var actions = el("div", { class: "c-actions" },
-      el("button", { type: "button", class: "btn btn-ghost btn-sm", text: "✏️ Rename", onclick: function () { startRename(row, c); } }),
-      el("button", { type: "button", class: "btn btn-ghost btn-sm btn-danger-text", text: "🗑 Delete", onclick: function () { deleteCategory(c); } }));
+      el("button", { type: "button", class: "btn btn-ghost btn-sm", text: "✏️ Nomini oʻzgartirish", onclick: function () { startRename(row, c); } }),
+      el("button", { type: "button", class: "btn btn-ghost btn-sm btn-danger-text", text: "🗑 Oʻchirish", onclick: function () { deleteCategory(c); } }));
 
     row.append(
       el("div", { class: "c-order" },
-        el("button", { type: "button", class: "icon-btn", "aria-label": "Move " + c.name + " up", text: "▲", disabled: index === 0, onclick: function () { moveCategory(index, -1); } }),
-        el("button", { type: "button", class: "icon-btn", "aria-label": "Move " + c.name + " down", text: "▼", disabled: index === last, onclick: function () { moveCategory(index, 1); } })),
+        el("button", { type: "button", class: "icon-btn", "aria-label": c.name + " — yuqoriga", text: "▲", disabled: index === 0, onclick: function () { moveCategory(index, -1); } }),
+        el("button", { type: "button", class: "icon-btn", "aria-label": c.name + " — pastga", text: "▼", disabled: index === last, onclick: function () { moveCategory(index, 1); } })),
       main, actions);
     return row;
   }
 
   function startRename(row, c) {
-    var input = el("input", { type: "text", maxlength: "50", value: c.name, "aria-label": "New name for " + c.name });
-    var save = el("button", { type: "button", class: "btn btn-primary btn-sm", text: "Save" });
-    var cancel = el("button", { type: "button", class: "btn btn-ghost btn-sm", text: "Cancel", onclick: renderCategories });
+    var input = el("input", { type: "text", maxlength: "50", value: c.name, "aria-label": c.name + " uchun yangi nom" });
+    var save = el("button", { type: "button", class: "btn btn-primary btn-sm", text: "Saqlash" });
+    var cancel = el("button", { type: "button", class: "btn btn-ghost btn-sm", text: "Bekor qilish", onclick: renderCategories });
     var editor = el("div", { class: "c-edit" }, input, save, cancel);
     $(".c-main", row).replaceWith(editor);
     $(".c-actions", row).hidden = true;
@@ -505,7 +506,7 @@
 
     function submit() {
       var name = input.value.trim();
-      if (!name) { input.classList.add("is-invalid"); toast("Please enter a category name.", "error"); return; }
+      if (!name) { input.classList.add("is-invalid"); toast("Kategoriya nomini kiriting.", "error"); return; }
       if (name === c.name) { renderCategories(); return; }
       busy(save, true);
       api("PUT", "/api/admin/categories/" + c.id, { name: name })
@@ -513,7 +514,7 @@
           refreshCategories(d.categories);
           state.products.forEach(function (p) { if (p.category_id === c.id) p.category_name = name; });
           renderProducts();
-          toast("Category renamed to “" + name + "”.");
+          toast("Kategoriya nomi “" + name + "” ga oʻzgartirildi.");
         })
         .catch(function (err) { busy(save, false); toast(err.message, "error"); });
     }
@@ -540,20 +541,20 @@
 
   function deleteCategory(c) {
     var text = c.product_count
-      ? "“" + c.name + "” contains " + c.product_count + " product" + (c.product_count === 1 ? "" : "s") + ". Deleting the category will also delete " + (c.product_count === 1 ? "that product" : "all of them") + " permanently. To keep them, first move them to another category (Edit product → Category)."
-      : "The empty category “" + c.name + "” will be removed.";
-    confirmDialog("Delete category “" + c.name + "”?", text, c.product_count ? "Delete category and products" : "Delete category")
+      ? "“" + c.name + "” ichida " + c.product_count + " ta mahsulot bor. Kategoriya oʻchirilsa, ular ham butunlay oʻchiriladi. Saqlab qolish uchun avval ularni boshqa kategoriyaga oʻtkazing (Tahrirlash → Kategoriya)."
+      : "Boʻsh “" + c.name + "” kategoriyasi oʻchiriladi.";
+    confirmDialog("“" + c.name + "” kategoriyasi oʻchirilsinmi?", text, c.product_count ? "Kategoriya va mahsulotlarni oʻchirish" : "Kategoriyani oʻchirish")
       .then(function (yes) {
         if (!yes) return;
         var url = "/api/admin/categories/" + c.id + (c.product_count ? "?with_products=1" : "");
         return api("DELETE", url).then(function (d) {
           refreshCategories(d.categories);
-          toast("Category “" + c.name + "” deleted.");
+          toast("“" + c.name + "” kategoriyasi oʻchirildi.");
           return reloadProductsOnly();
         });
       })
       .catch(function (err) {
-        if (err.data && err.data.needs_confirm) { reloadCategoryCounts(); toast("This category now has products. Please try again.", "error"); }
+        if (err.data && err.data.needs_confirm) { reloadCategoryCounts(); toast("Bu kategoriyada endi mahsulotlar bor. Qayta urinib koʻring.", "error"); }
         else toast(err.message, "error");
       });
   }
@@ -565,9 +566,9 @@
     if (!name) { input.classList.add("is-invalid"); return; }
     input.classList.remove("is-invalid");
     var btn = $("button[type=submit]", this);
-    busy(btn, true, "Adding…");
+    busy(btn, true, "Qoʻshilmoqda…");
     api("POST", "/api/admin/categories", { name: name })
-      .then(function (d) { refreshCategories(d.categories); input.value = ""; toast("Category “" + name + "” added."); })
+      .then(function (d) { refreshCategories(d.categories); input.value = ""; toast("“" + name + "” kategoriyasi qoʻshildi."); })
       .catch(function (err) { toast(err.message, "error"); })
       .then(function () { busy(btn, false); });
   });
@@ -588,7 +589,7 @@
     ["restaurant_name", "tagline", "address", "phone", "hours", "currency_symbol", "currency_position"].forEach(function (k) {
       payload[k] = f.elements[k].value;
     });
-    if (!payload.restaurant_name.trim()) { f.restaurant_name.classList.add("is-invalid"); toast("Restaurant name cannot be empty.", "error"); return; }
+    if (!payload.restaurant_name.trim()) { f.restaurant_name.classList.add("is-invalid"); toast("Restoran nomi boʻsh boʻlishi mumkin emas.", "error"); return; }
     f.restaurant_name.classList.remove("is-invalid");
     var btn = $("button[type=submit]", f);
     busy(btn, true);
@@ -598,7 +599,7 @@
         $("#brand-name").textContent = d.settings.restaurant_name;
         document.title = "Admin · " + d.settings.restaurant_name;
         renderProducts();
-        toast("Restaurant details saved.");
+        toast("Restoran maʼlumotlari saqlandi.");
       })
       .catch(function (err) { toast(err.message, "error"); })
       .then(function () { busy(btn, false); });
@@ -607,9 +608,9 @@
   $("#form-account").addEventListener("submit", function (e) {
     e.preventDefault();
     var f = this;
-    if (f.new_password.value && f.new_password.value.length < 8) { toast("New password must be at least 8 characters.", "error"); return; }
-    if (f.new_password.value !== f.confirm_password.value) { toast("The two new passwords don't match.", "error"); return; }
-    if (!f.current_password.value) { toast("Enter your current password to save.", "error"); return; }
+    if (f.new_password.value && f.new_password.value.length < 8) { toast("Yangi parol kamida 8 ta belgidan iborat boʻlishi kerak.", "error"); return; }
+    if (f.new_password.value !== f.confirm_password.value) { toast("Ikkala yangi parol bir xil emas.", "error"); return; }
+    if (!f.current_password.value) { toast("Saqlash uchun joriy parolni kiriting.", "error"); return; }
     var btn = $("button[type=submit]", f);
     busy(btn, true);
     api("PUT", "/api/admin/account", {
@@ -618,7 +619,7 @@
       .then(function (d) {
         state.username = d.username;
         f.new_password.value = ""; f.confirm_password.value = ""; f.current_password.value = "";
-        toast("Login details updated.");
+        toast("Kirish maʼlumotlari yangilandi.");
       })
       .catch(function (err) { toast(err.message, "error"); })
       .then(function () { busy(btn, false); });

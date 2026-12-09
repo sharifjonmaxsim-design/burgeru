@@ -65,9 +65,10 @@ class PublicMenuTests(BaseCase):
         res = self.client.get("/")
         self.assertEqual(res.status_code, 200)
         html = res.get_data(as_text=True)
-        for cat in ["Burgers", "Cheeseburgers", "Chicken Burgers", "Combo Meals", "Drinks", "Fries", "Sauces"]:
+        for cat in ["Burgerlar", "Chizburgerlar", "Tovuqli burgerlar", "Kombo setlar", "Ichimliklar", "Kartoshka fri", "Souslar"]:
             self.assertIn(f">{cat}</h3>", html)
-        self.assertIn("Classic Ember", html)
+        self.assertIn("Klassik Ember", html)
+        self.assertIn('href="/admin/login"', html)  # admin kirish tugmasi
         self.assertIn("$8.90", html)
 
     def test_public_site_has_no_ordering(self):
@@ -88,6 +89,26 @@ class PublicMenuTests(BaseCase):
         self.assertEqual(self.client.get("/nope").status_code, 404)
 
 
+class LegacyEnglishMigrationTests(BaseCase):
+    seed = True
+
+    def test_untouched_english_rows_become_uzbek_but_edits_are_kept(self):
+        import sqlite3
+        from database import init_db
+        db = sqlite3.connect(self.app.config["DATABASE"])
+        db.execute("UPDATE categories SET name = 'Burgers' WHERE name = 'Burgerlar'")
+        db.execute("UPDATE products SET name = 'Classic Ember', description = ? WHERE name = 'Klassik Ember'",
+                   ("Flame-grilled beef patty, crisp lettuce, tomato, red onion, pickles and Ember sauce on a toasted brioche bun.",))
+        db.execute("UPDATE products SET name = 'Smoky BBQ Stack', description = 'My own text' WHERE name = 'Dudlangan BBQ'")
+        db.commit(); db.close()
+        init_db(self.app)
+        html = self.client.get("/").get_data(as_text=True)
+        self.assertIn(">Burgerlar</h3>", html)
+        self.assertIn("Klassik Ember", html)
+        self.assertIn("Smoky BBQ Stack", html)  # admin edited -> untouched
+        self.assertIn("My own text", html)
+
+
 class AuthTests(BaseCase):
 
     def test_admin_requires_login(self):
@@ -98,12 +119,12 @@ class AuthTests(BaseCase):
     def test_wrong_password_rejected(self):
         res = self.login(password="nope")
         self.assertEqual(res.status_code, 401)
-        self.assertIn("Wrong username or password", res.get_data(as_text=True))
+        self.assertIn("Login yoki parol noto", res.get_data(as_text=True))
 
     def test_login_logout(self):
         self.assertEqual(self.login().status_code, 302)
         html = self.client.get("/admin").get_data(as_text=True)
-        self.assertIn("Admin Panel", html)
+        self.assertIn("Admin panel", html)
         token = self.csrf_from(html)
         self.client.post("/admin/logout", data={"csrf_token": token})
         self.assertEqual(self.client.get("/admin").status_code, 302)
@@ -122,7 +143,7 @@ class AuthTests(BaseCase):
             self.login(password="bad")
         res = self.login()  # correct password, but locked out
         self.assertEqual(res.status_code, 401)
-        self.assertIn("Too many failed attempts", res.get_data(as_text=True))
+        self.assertIn("Juda ko", res.get_data(as_text=True))
 
     def test_change_password(self):
         t = self.admin_token()
@@ -278,7 +299,7 @@ class ProductTests(BaseCase):
         self.create(price="45000")
         html = self.client.get("/").get_data(as_text=True)
         self.assertIn("Burger Lab", html)
-        self.assertIn("45,000 so&#39;m", html)
+        self.assertIn("45 000 so&#39;m", html)
         self.assertEqual(self.api("PUT", "/api/admin/settings", self.t, json={"restaurant_name": ""}).status_code, 400)
 
 

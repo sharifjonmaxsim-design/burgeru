@@ -70,13 +70,13 @@ def parse_price(raw):
     """'8.99', '8,99', '12' -> cents (int). Raises ValueError on bad input."""
     text = str(raw or "").strip().replace(" ", "").replace(",", ".")
     if not text:
-        raise ValueError("Please enter a price.")
+        raise ValueError("Narxni kiriting.")
     try:
         value = float(text)
     except ValueError:
-        raise ValueError("Price must be a number, e.g. 8.99") from None
+        raise ValueError("Narx raqam boʻlishi kerak, masalan 8.99") from None
     if value < 0 or value > 100_000_000:
-        raise ValueError("Price must be between 0 and 100,000,000.")
+        raise ValueError("Narx 0 dan 100 000 000 gacha boʻlishi kerak.")
     return int(round(value * 100))
 
 
@@ -94,6 +94,7 @@ def get_settings():
 def format_price(cents, settings):
     value = cents / 100
     number = f"{value:,.0f}" if cents % 100 == 0 else f"{value:,.2f}"
+    number = number.replace(",", " ")  # 45 000 (bo'shliq bilan, uzilmaydigan)
     symbol = settings.get("currency_symbol", "$")
     if settings.get("currency_position") == "after":
         return f"{number} {symbol}".strip()
@@ -208,21 +209,21 @@ def register_routes(app):
         def wrapper(*args, **kwargs):
             admin = current_admin()
             if admin is None:
-                return api_error("Your session has expired. Please log in again.", 401)
+                return api_error("Sessiya muddati tugadi. Iltimos, qayta kiring.", 401)
             if request.method not in ("GET", "HEAD") and not csrf_ok(request.headers.get("X-CSRF-Token")):
-                return api_error("Security check failed. Please reload the page.", 403)
+                return api_error("Xavfsizlik tekshiruvidan oʻtmadi. Sahifani yangilang.", 403)
             g.admin = admin
             return view(*args, **kwargs)
         return wrapper
 
     @app.errorhandler(RequestEntityTooLarge)
     def too_large(_e):
-        return api_error("That image is too large. Please choose a file under 8 MB.", 413)
+        return api_error("Rasm juda katta. 8 MB dan kichik fayl tanlang.", 413)
 
     @app.errorhandler(404)
     def not_found(_e):
         if request.path.startswith("/api/"):
-            return api_error("Not found.", 404)
+            return api_error("Topilmadi.", 404)
         return render_template("404.html", settings=get_settings()), 404
 
     # ----------------------------------------------------------------- public menu
@@ -295,10 +296,10 @@ def register_routes(app):
             password = request.form.get("password", "")
 
             if not csrf_ok(request.form.get("csrf_token")):
-                error = "Your login form expired. Please try again."
+                error = "Kirish formasi eskirdi. Qayta urinib koʻring."
             elif len(failures) >= MAX_LOGIN_FAILURES:
                 wait = int((LOGIN_WINDOW_SECONDS - (now - failures[0])) / 60) + 1
-                error = f"Too many failed attempts. Please wait {wait} minute(s) and try again."
+                error = f"Juda koʻp notoʻgʻri urinish. {wait} daqiqa kutib, qayta urinib koʻring."
             else:
                 row = get_db().execute(
                     "SELECT id, password_hash FROM admins WHERE username = ?", (username,)
@@ -311,7 +312,7 @@ def register_routes(app):
                     session["csrf"] = secrets.token_urlsafe(32)
                     return redirect(url_for("admin_dashboard"))
                 failures.append(now)
-                error = "Wrong username or password."
+                error = "Login yoki parol notoʻgʻri."
         return render_template("admin/login.html", error=error, username=username,
                                settings=get_settings()), (401 if error else 200)
 
@@ -344,9 +345,9 @@ def register_routes(app):
     def validate_category_name(raw):
         name = " ".join(str(raw or "").split())
         if not name:
-            raise ValueError("Please enter a category name.")
+            raise ValueError("Kategoriya nomini kiriting.")
         if len(name) > 50:
-            raise ValueError("Category name must be 50 characters or fewer.")
+            raise ValueError("Kategoriya nomi 50 ta belgidan oshmasligi kerak.")
         return name
 
     @app.route("/api/admin/categories", methods=["GET"])
@@ -363,7 +364,7 @@ def register_routes(app):
         except ValueError as e:
             return api_error(str(e))
         if db.execute("SELECT 1 FROM categories WHERE name = ?", (name,)).fetchone():
-            return api_error(f'A category called "{name}" already exists.', 409)
+            return api_error(f'"{name}" nomli kategoriya allaqachon bor.', 409)
         order = db.execute("SELECT COALESCE(MAX(sort_order), 0) + 1 FROM categories").fetchone()[0]
         cur = db.execute("INSERT INTO categories (name, slug, sort_order) VALUES (?, ?, ?)",
                          (name, unique_slug(db, name), order))
@@ -375,14 +376,14 @@ def register_routes(app):
     def api_category_update(cat_id):
         db = get_db()
         if not db.execute("SELECT 1 FROM categories WHERE id = ?", (cat_id,)).fetchone():
-            return api_error("Category not found.", 404)
+            return api_error("Kategoriya topilmadi.", 404)
         try:
             name = validate_category_name((request.get_json(silent=True) or {}).get("name"))
         except ValueError as e:
             return api_error(str(e))
         clash = db.execute("SELECT id FROM categories WHERE name = ? AND id != ?", (name, cat_id)).fetchone()
         if clash:
-            return api_error(f'A category called "{name}" already exists.', 409)
+            return api_error(f'"{name}" nomli kategoriya allaqachon bor.', 409)
         db.execute("UPDATE categories SET name = ?, slug = ? WHERE id = ?",
                    (name, unique_slug(db, name, exclude_id=cat_id), cat_id))
         db.commit()
@@ -395,7 +396,7 @@ def register_routes(app):
         db = get_db()
         existing = {r[0] for r in db.execute("SELECT id FROM categories")}
         if not isinstance(ids, list) or set(ids) != existing or len(ids) != len(existing):
-            return api_error("The category list is out of date. Please reload the page.", 409)
+            return api_error("Kategoriyalar roʻyxati eskirgan. Sahifani yangilang.", 409)
         for order, cid in enumerate(ids, start=1):
             db.execute("UPDATE categories SET sort_order = ? WHERE id = ?", (order, cid))
         db.commit()
@@ -406,12 +407,12 @@ def register_routes(app):
     def api_category_delete(cat_id):
         db = get_db()
         if not db.execute("SELECT 1 FROM categories WHERE id = ?", (cat_id,)).fetchone():
-            return api_error("Category not found.", 404)
+            return api_error("Kategoriya topilmadi.", 404)
         images = [r["image"] for r in db.execute(
             "SELECT image FROM products WHERE category_id = ?", (cat_id,))]
         if images and not as_bool(request.args.get("with_products")):
             return jsonify({"ok": False, "needs_confirm": True, "product_count": len(images),
-                            "error": "This category still has products."}), 409
+                            "error": "Bu kategoriyada hali mahsulotlar bor."}), 409
         db.execute("DELETE FROM categories WHERE id = ?", (cat_id,))  # products cascade
         db.commit()
         for img in images:
@@ -435,7 +436,7 @@ def register_routes(app):
         file_storage.stream.seek(0)
         ext = detect_image_type(head)
         if ext is None:
-            raise ValueError("Please upload a JPG, PNG, WEBP or GIF image.")
+            raise ValueError("Iltimos, JPG, PNG, WEBP yoki GIF rasm yuklang.")
         filename = f"{uuid.uuid4().hex}.{ext}"
         file_storage.save(os.path.join(app.config["UPLOAD_FOLDER"], filename))
         return filename
@@ -450,19 +451,19 @@ def register_routes(app):
         form = request.form
         name = " ".join(form.get("name", "").split())
         if not name:
-            raise ValueError("Please enter a product name.")
+            raise ValueError("Mahsulot nomini kiriting.")
         if len(name) > 80:
-            raise ValueError("Product name must be 80 characters or fewer.")
+            raise ValueError("Mahsulot nomi 80 ta belgidan oshmasligi kerak.")
         description = form.get("description", "").strip()
         if len(description) > 400:
-            raise ValueError("Description must be 400 characters or fewer.")
+            raise ValueError("Tavsif 400 ta belgidan oshmasligi kerak.")
         price_cents = parse_price(form.get("price"))
         try:
             category_id = int(form.get("category_id", ""))
         except ValueError:
-            raise ValueError("Please choose a category.") from None
+            raise ValueError("Kategoriyani tanlang.") from None
         if not get_db().execute("SELECT 1 FROM categories WHERE id = ?", (category_id,)).fetchone():
-            raise ValueError("Please choose a category.")
+            raise ValueError("Kategoriyani tanlang.")
         return {
             "name": name, "description": description, "price_cents": price_cents,
             "category_id": category_id, "is_active": 1 if as_bool(form.get("is_active", "1")) else 0,
@@ -503,7 +504,7 @@ def register_routes(app):
         db = get_db()
         existing = fetch_product(pid)
         if existing is None:
-            return api_error("Product not found.", 404)
+            return api_error("Mahsulot topilmadi.", 404)
         try:
             data = read_product_form()
             new_image = save_uploaded_image(request.files["image"]) if request.files.get("image") else None
@@ -531,7 +532,7 @@ def register_routes(app):
     def api_product_toggle(pid):
         db = get_db()
         if fetch_product(pid) is None:
-            return api_error("Product not found.", 404)
+            return api_error("Mahsulot topilmadi.", 404)
         active = 1 if as_bool((request.get_json(silent=True) or {}).get("is_active")) else 0
         db.execute("UPDATE products SET is_active = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
                    (active, pid))
@@ -544,7 +545,7 @@ def register_routes(app):
         db = get_db()
         existing = fetch_product(pid)
         if existing is None:
-            return api_error("Product not found.", 404)
+            return api_error("Mahsulot topilmadi.", 404)
         db.execute("DELETE FROM products WHERE id = ?", (pid,))
         db.commit()
         remove_local_image(existing["image"])
@@ -555,6 +556,11 @@ def register_routes(app):
     SETTING_LIMITS = {
         "restaurant_name": 60, "tagline": 200, "address": 120, "phone": 40,
         "hours": 80, "currency_symbol": 8,
+    }
+
+    SETTING_LABELS = {
+        "restaurant_name": "Restoran nomi", "tagline": "Shior", "address": "Manzil",
+        "phone": "Telefon", "hours": "Ish vaqti", "currency_symbol": "Valyuta belgisi",
     }
 
     @app.route("/api/admin/settings", methods=["GET"])
@@ -572,13 +578,13 @@ def register_routes(app):
             if key in payload:
                 value = " ".join(str(payload[key]).split())
                 if key == "restaurant_name" and not value:
-                    return api_error("Restaurant name cannot be empty.")
+                    return api_error("Restoran nomi boʻsh boʻlishi mumkin emas.")
                 if len(value) > limit:
-                    return api_error(f"{key.replace('_', ' ').capitalize()} must be {limit} characters or fewer.")
+                    return api_error(f"{SETTING_LABELS.get(key, key)} {limit} ta belgidan oshmasligi kerak.")
                 updates[key] = value
         if "currency_position" in payload:
             if payload["currency_position"] not in ("before", "after"):
-                return api_error("Currency position must be before or after.")
+                return api_error("Valyuta joylashuvi notoʻgʻri.")
             updates["currency_position"] = payload["currency_position"]
         for key, value in updates.items():
             db.execute("INSERT INTO settings (key, value) VALUES (?, ?) "
@@ -593,20 +599,20 @@ def register_routes(app):
         db = get_db()
         row = db.execute("SELECT * FROM admins WHERE id = ?", (g.admin["id"],)).fetchone()
         if not check_password_hash(row["password_hash"], str(payload.get("current_password", ""))):
-            return api_error("Your current password is not correct.", 403)
+            return api_error("Joriy parol notoʻgʻri.", 403)
 
         username = " ".join(str(payload.get("username") or row["username"]).split())
         if not (3 <= len(username) <= 40):
-            return api_error("Username must be 3–40 characters.")
+            return api_error("Login 3–40 ta belgidan iborat boʻlishi kerak.")
         clash = db.execute("SELECT 1 FROM admins WHERE username = ? AND id != ?", (username, row["id"])).fetchone()
         if clash:
-            return api_error("That username is already taken.", 409)
+            return api_error("Bu login band.", 409)
 
         new_password = str(payload.get("new_password") or "")
         password_hash = row["password_hash"]
         if new_password:
             if len(new_password) < 8:
-                return api_error("New password must be at least 8 characters.")
+                return api_error("Yangi parol kamida 8 ta belgidan iborat boʻlishi kerak.")
             password_hash = generate_password_hash(new_password)
 
         db.execute("UPDATE admins SET username = ?, password_hash = ? WHERE id = ?",
@@ -625,6 +631,6 @@ app = create_app() if __name__ == "__main__" else None
 if __name__ == "__main__":
     port = app.config["PORT"]
     host = os.environ.get("HOST", "127.0.0.1")
-    print(f"\n  Menu website : http://127.0.0.1:{port}/")
+    print(f"\n  Menyu sayti  : http://127.0.0.1:{port}/")
     print(f"  Admin panel  : http://127.0.0.1:{port}/admin\n")
     app.run(host=host, port=port, debug=False, threaded=True)

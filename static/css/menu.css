@@ -279,3 +279,18 @@ button { font: inherit; }
 
 /* 404 */
 .center-logo { margin: 40px auto 10px; }
+
+/* admin login button */
+.header-nav .admin-link {
+  display: inline-flex; align-items: center; gap: 6px;
+  color: var(--text); border: 1px solid rgba(255, 182, 39, 0.4); margin-left: 4px;
+}
+.header-nav .admin-link svg { width: 15px; height: 15px; fill: var(--amber); }
+.header-nav .admin-link:hover { background: var(--grad); color: #1a0d00; border-color: transparent; }
+.header-nav .admin-link:hover svg { fill: #1a0d00; }
+.footer-admin { color: var(--muted); text-decoration: none; }
+.footer-admin:hover { color: var(--amber); }
+@media (max-width: 380px) {
+  .header-nav .admin-link span { display: none; }
+  .header-nav .admin-link { padding: 8px 10px; }
+}
